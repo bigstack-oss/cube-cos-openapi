@@ -592,6 +592,141 @@ paths:
                   status:
                     type: string
                     example: internal server error
+    post:
+      operationId: writeEvents
+      tags:
+      - Events
+      summary: Write events in InfluxDB line protocol
+      description: |-
+        Takes events as InfluxDB 1.x's /write takes points, one event per line. A line's
+        measurement names the event class: audit, health, system, host or instance. Its tags and
+        fields become the event's fields, and its timestamp, read in the given precision, the
+        event's time; a line without a timestamp gets the server's time. Each class keeps its
+        events for the days its mongodb.events.<class>.ttl tuning sets.
+
+        The body is read as line protocol whatever its Content-Type, and may hold up to 8 MiB.
+        A write with bad lines stores the good ones and answers 400.
+
+        Only the event ingest callers (hex_sdk, Logstash, Kapacitor) may call it, each with its
+        own name and password, and only directly on the management network: a request carrying
+        X-Forwarded-For, Forwarded or X-Forwarded-Proto, as one passed on by a proxy does, is
+        refused.
+      security:
+      - IngestBasicAuth: []
+      parameters:
+      - "$ref": "#/components/parameters/dataCenter"
+      - in: query
+        name: precision
+        required: false
+        schema:
+          type: string
+          enum:
+          - n
+          - ns
+          - u
+          - us
+          - ms
+          - s
+          - m
+          - h
+          default: ns
+        description: The unit of the line timestamps.
+        example: ms
+      - in: query
+        name: db
+        required: false
+        schema:
+          type: string
+        description: Accepted for InfluxDB writers and ignored; events always go to the events
+          database.
+        example: events
+      - in: query
+        name: rp
+        required: false
+        schema:
+          type: string
+        description: Accepted for InfluxDB writers and ignored; a class's retention is its TTL
+          tuning.
+        example: def
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+            example: |-
+              audit,node=cc1,usr=root,pcmd=bash cmd="health_ceph_check",pid=4242i,ppid=4241i
+              system,category=SRV,severity=W,key=SRV00001W message="ceph is degraded" 1796368124123
+      responses:
+        '204':
+          description: Every line was stored, or queued until MongoDB has a primary
+        '400':
+          description: Bad Request; the good lines were stored
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 400
+                  msg:
+                    type: string
+                    example: 'refused 1 of 2 lines, the first: line 2: measurement "cpu" is
+                      not an event class'
+                  status:
+                    type: string
+                    example: bad request
+        '401':
+          description: Unauthorized; the credentials name no ingest caller
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 401
+                  msg:
+                    type: string
+                    description: The SAML sign-in URL
+                  status:
+                    type: string
+                    example: unauthorized
+        '403':
+          description: Forbidden; the caller is not an ingest caller, or the request came through
+            a proxy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 403
+                  msg:
+                    type: string
+                    example: the event ingest is not served through a proxy
+                  status:
+                    type: string
+                    example: forbidden
+        '503':
+          description: Service Unavailable; the queue for MongoDB is full, so nothing was stored
+            and the caller should send the write again later
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 503
+                  msg:
+                    type: string
+                    example: the event queue is full, try again later
+                  status:
+                    type: string
+                    example: service unavailable
   "/api/v1/datacenters/{dataCenter}/events/predefined":
     get:
       operationId: getPredefinedEvents
@@ -12793,6 +12928,11 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    IngestBasicAuth:
+      type: http
+      scheme: basic
+      description: An event ingest caller's name and password, which cubecos derives per cluster
+        and writes into cube-cos-api.yaml
   parameters:
     dataCenter:
       in: path
