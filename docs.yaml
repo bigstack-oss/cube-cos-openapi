@@ -11148,6 +11148,134 @@ paths:
                   status:
                     type: string
                     example: internal server error
+  "/api/v1/datacenters/{dataCenter}/servers/{serverId}/clones":
+    post:
+      operationId: cloneServer
+      tags:
+      - Servers
+      summary: Clone a server in its project
+      description: Asynchronous. Copies the server's root disk and every data disk
+        to new volumes of the same size and type, and boots a new server from them
+        with the source's flavor, availability zone and, when the caller holds a
+        key pair of the same name, key pair. The clone gets one port on each of
+        the given networks, in that order; a port takes the security groups the
+        source's ports on that network have, or the project's default on a
+        network the source is not on. The ports have no fixed IP once the clone
+        is active. A running server is copied crash-consistent
+        unless its guest agent quiesces it. Every resource is created with the
+        caller's token, so OpenStack checks the caller's rights and the project's
+        quota. A clone that fails removes what it created; the task carries
+        OpenStack's message. Only OpenStack tokens (X-Auth-Token) are taken. Follow
+        the task with getServerClone.
+      security:
+      - OpenstackToken: []
+      parameters:
+      - "$ref": "#/components/parameters/dataCenter"
+      - in: path
+        name: serverId
+        required: true
+        description: The server to clone
+        schema:
+          type: string
+          example: 69715cc2-5b8d-4b8a-9d8e-2a3f0c4b1e7a
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CloneServerRequest"
+      responses:
+        '202':
+          description: The clone task is accepted and under processing
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                - msg
+                - status
+                properties:
+                  code:
+                    type: integer
+                    example: 202
+                  data:
+                    type: object
+                    required:
+                    - id
+                    properties:
+                      id:
+                        type: string
+                        description: The clone task id
+                        example: 3f0e9a52-8b1c-4c2e-9a77-6d1f2b0c5e10
+                  msg:
+                    type: string
+                    example: the clone is accepted and under processing
+                  status:
+                    type: string
+                    example: accepted
+        '400':
+          "$ref": "#/components/responses/CloneError"
+        '403':
+          "$ref": "#/components/responses/CloneError"
+        '404':
+          "$ref": "#/components/responses/CloneError"
+        '409':
+          "$ref": "#/components/responses/CloneError"
+        '500':
+          "$ref": "#/components/responses/CloneError"
+        '503':
+          "$ref": "#/components/responses/CloneError"
+  "/api/v1/datacenters/{dataCenter}/servers/clones/{cloneId}":
+    get:
+      operationId: getServerClone
+      tags:
+      - Servers
+      summary: Get a clone task
+      description: Answers the caller's own project's tasks only, unless the caller
+        is a cluster admin.
+      parameters:
+      - "$ref": "#/components/parameters/dataCenter"
+      - in: path
+        name: cloneId
+        required: true
+        description: The clone task id that cloneServer returned
+        schema:
+          type: string
+          example: 3f0e9a52-8b1c-4c2e-9a77-6d1f2b0c5e10
+      responses:
+        '200':
+          description: The clone task
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                - msg
+                - status
+                properties:
+                  code:
+                    type: integer
+                    example: 200
+                  data:
+                    "$ref": "#/components/schemas/ServerClone"
+                  msg:
+                    type: string
+                    example: fetch the clone successfully
+                  status:
+                    type: string
+                    example: ok
+        '403':
+          "$ref": "#/components/responses/CloneError"
+        '404':
+          "$ref": "#/components/responses/CloneError"
+        '500':
+          "$ref": "#/components/responses/CloneError"
+        '503':
+          "$ref": "#/components/responses/CloneError"
   "/api/v1/datacenters/{dataCenter}/firmwares":
     get:
       operationId: listFirmwares
@@ -12901,6 +13029,27 @@ components:
                 example: bad request
               data:
                 "$ref": "#/components/schemas/FqdnResult"
+    CloneError:
+      description: The request was refused or failed; msg carries the reason
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+            - code
+            - msg
+            - status
+            properties:
+              code:
+                type: integer
+                example: 409
+              msg:
+                type: string
+                example: server 69715cc2-5b8d-4b8a-9d8e-2a3f0c4b1e7a is BUILD; only
+                  ACTIVE or SHUTOFF servers are cloned
+              status:
+                type: string
+                example: status conflict
     StorageTierError:
       description: The request was refused or failed; msg carries the reason, including
         which control failed
@@ -12928,6 +13077,11 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    OpenstackToken:
+      type: apiKey
+      in: header
+      name: X-Auth-Token
+      description: A project-scoped Keystone token, as Skyline sends
     IngestBasicAuth:
       type: http
       scheme: basic
@@ -17893,6 +18047,82 @@ components:
         status:
           type: string
           example: ok
+    CloneServerRequest:
+      type: object
+      required:
+      - name
+      - networks
+      properties:
+        name:
+          type: string
+          description: The clone's name
+          example: web-0-clone
+        networks:
+          type: array
+          minItems: 1
+          description: The networks of the clone's ports, in NIC order
+          items:
+            type: string
+          example:
+          - 2b7f1c3e-6a1d-4c55-9a0e-1f3c2d4b5a69
+    ServerClone:
+      type: object
+      required:
+      - id
+      - sourceServerId
+      - name
+      - state
+      - step
+      - createdAt
+      - updatedAt
+      properties:
+        id:
+          type: string
+          example: 3f0e9a52-8b1c-4c2e-9a77-6d1f2b0c5e10
+        sourceServerId:
+          type: string
+          example: 69715cc2-5b8d-4b8a-9d8e-2a3f0c4b1e7a
+        name:
+          type: string
+          example: web-0-clone
+        state:
+          type: string
+          enum:
+          - processing
+          - succeeded
+          - failed
+        step:
+          type: string
+          description: The step the task is at, or stopped at when it failed
+          enum:
+          - accepted
+          - snapshotting
+          - creatingVolumes
+          - creatingPorts
+          - booting
+          - removingAddresses
+          - removingTemporaries
+          - rollingBack
+          - done
+        serverId:
+          type: string
+          description: The clone server, once it is created
+          example: 8d2c4f1a-0b3e-4e6a-9c71-5a2f3e1d0b94
+        error:
+          type: string
+          description: Why the clone failed, with OpenStack's message
+          example: 'Quota exceeded for resources: [''snapshots'']'
+        cleanupError:
+          type: string
+          description: What could not be removed, either the temporary snapshots
+            and images of a clone that succeeded or what a failed clone created;
+            those resources are left for an admin to remove
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     ListFirmwaresResponse:
       type: object
       required:
