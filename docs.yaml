@@ -727,6 +727,194 @@ paths:
                   status:
                     type: string
                     example: service unavailable
+  "/api/v1/datacenters/{dataCenter}/events/records":
+    get:
+      operationId: listEventRecords
+      tags:
+      - Events
+      summary: List the newest event records of a class as they were stored
+      description: |-
+        Gives a class's newest records, newest first, with the tags and fields the event ingest
+        stored, so the keys differ between classes. hex_sdk reads back what it wrote here: the
+        last health checks of a component, the last holder of the virtual IP, the audit trail.
+
+        Only the cluster's nodes may call it, with their node token. Everyone else lists events
+        with GET /events.
+      parameters:
+      - "$ref": "#/components/parameters/dataCenter"
+      - in: query
+        name: class
+        required: true
+        schema:
+          type: string
+          enum:
+          - audit
+          - health
+          - system
+        description: The event class to list.
+        example: health
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 10
+        description: How many records to give at most.
+        example: 2
+      - in: query
+        name: pcmd
+        required: false
+        schema:
+          type: string
+        description: Only the audit records whose parent command is this one. Read with class
+          audit only.
+        example: bash
+      - in: query
+        name: component
+        required: false
+        schema:
+          type: string
+        description: Only the health records of this component. Read with class health only.
+        example: vip
+      - in: query
+        name: category
+        required: false
+        schema:
+          type: string
+        description: Only the system records of this category. Read with class system only.
+        example: SRV
+      responses:
+        '200':
+          description: List the records successfully; data is empty when none match
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 200
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        time:
+                          type: string
+                          format: date-time
+                          description: When the event happened, in UTC
+                      additionalProperties: true
+                  msg:
+                    type: string
+                    example: fetch event records successfully
+                  status:
+                    type: string
+                    example: ok
+              examples:
+                health:
+                  summary: The last two checks of the virtual IP
+                  value:
+                    code: 200
+                    data:
+                    - code: '0'
+                      component: vip
+                      description: ok
+                      detail: ''
+                      log: ''
+                      node: example-node-0
+                      time: '2026-12-15T07:44:31.193Z'
+                    - code: '0'
+                      component: vip
+                      description: ok
+                      detail: ''
+                      log: ''
+                      node: example-node-0
+                      time: '2026-12-15T07:40:29.785Z'
+                    msg: fetch event records successfully
+                    status: ok
+                audit:
+                  summary: The last audited command
+                  value:
+                    code: 200
+                    data:
+                    - cmd: health_vip_report
+                      gcmd: hex_sdk
+                      gpid: 4240
+                      gusr: root
+                      node: example-node-0
+                      pcmd: bash
+                      pid: 4242
+                      ppid: 4241
+                      pusr: root
+                      time: '2026-12-15T07:36:33.798Z'
+                      usr: root
+                    msg: fetch event records successfully
+                    status: ok
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 400
+                  msg:
+                    type: string
+                    example: '''class'' should be one of audit, health or system: "host"'
+                  status:
+                    type: string
+                    example: bad request
+        '401':
+          description: Unauthorized; the caller has no valid token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 401
+                  msg:
+                    type: string
+                    description: The SAML sign-in URL
+                  status:
+                    type: string
+                    example: unauthorized
+        '403':
+          description: Forbidden; the caller is not one of the cluster's nodes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 403
+                  msg:
+                    type: string
+                    example: only cluster nodes may call this route
+                  status:
+                    type: string
+                    example: forbidden
+        '500':
+          description: Internal Server Error; the event store could not be read
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 500
+                  msg:
+                    type: string
+                    example: 'server selection error: context deadline exceeded'
+                  status:
+                    type: string
+                    example: internal server error
   "/api/v1/datacenters/{dataCenter}/events/predefined":
     get:
       operationId: getPredefinedEvents
