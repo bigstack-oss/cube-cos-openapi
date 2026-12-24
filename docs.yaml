@@ -9873,8 +9873,9 @@ paths:
       summary: Retrieve the FQDN the web UIs are served on
       description: The FQDN (cubesys.fqdn) and the certificate installed for it, as
         this node sees them, with every other node's view. A node that cannot be
-        asked carries an error instead. Only node-token requests are taken, as from
-        the CLI on a control node (cluster> fqdn show).
+        asked carries an error instead. Taken from a cluster admin, as from the COS
+        UI, or with the node token, as from the CLI on a control node (cluster> fqdn
+        show); anyone else is refused.
       parameters:
       - "$ref": "#/components/parameters/dataCenter"
       responses:
@@ -9944,8 +9945,9 @@ paths:
         cube-cos-api, the ceph dashboard and Rancher, Rancher's server URL, the
         ingress and dashboard certificates), and restarts cube-cos-api on every
         node. A request that stopped part way names the node or the step and
-        carries the step log in data.output; sending it again finishes it. Only
-        node-token requests are taken, on a control node (cluster> fqdn set).
+        carries the step log in data.output; sending it again finishes it. Taken
+        from a cluster admin (the COS UI) or with the node token (cluster> fqdn set
+        on a control node).
       parameters:
       - "$ref": "#/components/parameters/dataCenter"
       requestBody:
@@ -10002,8 +10004,8 @@ paths:
       summary: Reset the FQDN and serve the web UIs on the control VIP
       description: Synchronous, and takes minutes. The same path as setting an FQDN,
         back to the control VIP and the appliance's own certificate; the installed
-        certificate stays for a later set. Only node-token requests are taken, on a
-        control node (cluster> fqdn reset).
+        certificate stays for a later set. Taken from a cluster admin (the COS UI)
+        or with the node token (cluster> fqdn reset on a control node).
       parameters:
       - "$ref": "#/components/parameters/dataCenter"
       responses:
@@ -10044,8 +10046,8 @@ paths:
         intermediates may come in either PEM, and it covers the FQDN while one is
         set), then installed on every control, apart from the appliance's own
         certificate. While an FQDN is set it goes in front of browsers at once.
-        Only node-token requests are taken, on a control node (cluster> fqdn
-        certificate).
+        Taken from a cluster admin (the COS UI) or with the node token (cluster>
+        fqdn certificate on a control node).
       parameters:
       - "$ref": "#/components/parameters/dataCenter"
       requestBody:
