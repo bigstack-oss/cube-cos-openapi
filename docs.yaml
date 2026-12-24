@@ -9873,9 +9873,10 @@ paths:
       summary: Retrieve the FQDN the web UIs are served on
       description: The FQDN (cubesys.fqdn) and the certificate installed for it, as
         this node sees them, with every other node's view. A node that cannot be
-        asked carries an error instead. Taken from a cluster admin, as from the COS
-        UI, or with the node token, as from the CLI on a control node (cluster> fqdn
-        show); anyone else is refused.
+        asked carries an error instead. lastSwitch is the cluster's last set or
+        reset and how it ended. Taken from a cluster admin, as from the COS UI, or
+        with the node token, as from the CLI on a control node (cluster> fqdn show);
+        anyone else is refused.
       parameters:
       - "$ref": "#/components/parameters/dataCenter"
       responses:
@@ -9926,6 +9927,18 @@ paths:
                         fqdn: cos.example.com
                         publicHost: cos.example.com
                         servedFrom: "/etc/cube/certs"
+                      lastSwitch:
+                        id: 0ff22d08
+                        fqdn: cos.example.com
+                        node: cc1
+                        state: succeeded
+                        output: |-
+                          fqdn: the certificate is on every control
+                          fqdn: cc1 committed
+                          fqdn: cc2 committed
+                          fqdn: cube-cos-api restarts on every node
+                        startedAt: '2026-12-23T09:52:31Z'
+                        finishedAt: '2026-12-23T09:57:21Z'
                     msg: fetch fqdn successfully
                     status: ok
         '403':
@@ -9945,9 +9958,11 @@ paths:
         cube-cos-api, the ceph dashboard and Rancher, Rancher's server URL, the
         ingress and dashboard certificates), and restarts cube-cos-api on every
         node. A request that stopped part way names the node or the step and
-        carries the step log in data.output; sending it again finishes it. Taken
-        from a cluster admin (the COS UI) or with the node token (cluster> fqdn set
-        on a control node).
+        carries the step log in data.output; sending it again finishes it. The
+        proxies in front of cube-cos-api reload during the switch, which can cut
+        this request; GET /fqdn then has its outcome in lastSwitch. Taken from a
+        cluster admin (the COS UI) or with the node token (cluster> fqdn set on a
+        control node).
       parameters:
       - "$ref": "#/components/parameters/dataCenter"
       requestBody:
@@ -10004,8 +10019,9 @@ paths:
       summary: Reset the FQDN and serve the web UIs on the control VIP
       description: Synchronous, and takes minutes. The same path as setting an FQDN,
         back to the control VIP and the appliance's own certificate; the installed
-        certificate stays for a later set. Taken from a cluster admin (the COS UI)
-        or with the node token (cluster> fqdn reset on a control node).
+        certificate stays for a later set. As for a set, GET /fqdn has its outcome
+        in lastSwitch when this request is cut. Taken from a cluster admin (the COS
+        UI) or with the node token (cluster> fqdn reset on a control node).
       parameters:
       - "$ref": "#/components/parameters/dataCenter"
       responses:
@@ -13733,6 +13749,53 @@ components:
           type: array
           items:
             "$ref": "#/components/schemas/FqdnNode"
+        lastSwitch:
+          "$ref": "#/components/schemas/FqdnSwitch"
+    FqdnSwitch:
+      type: object
+      description: The cluster's last set or reset of the FQDN, kept by the control
+        that runs it so that every control answers with it. A switch reloads the
+        proxies in front of cube-cos-api and a successful one ends by restarting
+        cube-cos-api, so its own request is often cut; this is where the caller
+        finds how it ended. Absent until the first switch.
+      required:
+      - id
+      - fqdn
+      - node
+      - state
+      - startedAt
+      properties:
+        id:
+          type: string
+          description: The id of the request that started it, new for every
+            switch, so a caller can tell its own from an earlier one
+        fqdn:
+          type: string
+          description: The FQDN it switches to; empty for a reset to the control VIP
+        node:
+          type: string
+          description: The control that runs it
+        state:
+          type: string
+          enum:
+          - running
+          - succeeded
+          - failed
+          description: failed also covers a switch whose cube-cos-api stopped before
+            it finished; sending the request again finishes it
+        message:
+          type: string
+          description: Why it failed
+        output:
+          type: string
+          description: The step log, one line per node and per cluster-wide step
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+          description: Absent while it runs
     SetFqdnRequest:
       type: object
       required:
