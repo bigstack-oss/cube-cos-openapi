@@ -607,7 +607,10 @@ paths:
         The body is read as line protocol whatever its Content-Type, and may hold up to 8 MiB.
         A write with bad lines stores the good ones and answers 400.
 
-        Only the event ingest callers (hex_sdk, Logstash, Kapacitor) may call it, each with its
+        The system, host and instance events Logstash writes go on to Alertmanager as alerts
+        when their severity is I, W, E or C, and notify by the cluster's alert settings.
+
+        Only the event ingest callers (hex_sdk, Logstash, Alertmanager) may call it, each with its
         own name and password, and only directly on the management network: a request carrying
         X-Forwarded-For, Forwarded or X-Forwarded-Proto, as one passed on by a proxy does, is
         refused.
@@ -727,6 +730,204 @@ paths:
                   status:
                     type: string
                     example: service unavailable
+  "/api/v1/datacenters/{dataCenter}/events/alerts":
+    post:
+      operationId: receiveAlertRecords
+      tags:
+      - Events
+      summary: Store the records of Alertmanager's threshold alerts
+      description: |-
+        Alertmanager's webhook for the threshold alerts of the cluster's Prometheus rules. Each
+        threshold alert becomes one event record, of the class its alert_type label names: its
+        labels and its tag_ annotations become the record's tags, its message and metadata
+        annotations the record's fields, and its start the record's time. Alertmanager sends a
+        firing alert again every hour and once more when it resolves, and every control's
+        Alertmanager may send it, so an alert is stored once per start. The new records then go
+        back to Alertmanager as alerts, as the events Logstash writes do.
+
+        Only the alertmanager ingest caller may call it, with its name and password, and only
+        directly on the management network, as POST /events.
+      security:
+      - IngestBasicAuth: []
+      parameters:
+      - "$ref": "#/components/parameters/dataCenter"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/AlertmanagerWebhookMessage"
+      responses:
+        '204':
+          description: The new records were stored; the others were stored before
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 400
+                  msg:
+                    type: string
+                    example: 'invalid character ''x'' looking for beginning of value'
+                  status:
+                    type: string
+                    example: bad request
+        '401':
+          description: Unauthorized; the credentials name no ingest caller
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 401
+                  msg:
+                    type: string
+                    description: The SAML sign-in URL
+                  status:
+                    type: string
+                    example: unauthorized
+        '403':
+          description: Forbidden; the caller is not Alertmanager, or the request came through a
+            proxy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 403
+                  msg:
+                    type: string
+                    example: only Alertmanager calls its webhooks
+                  status:
+                    type: string
+                    example: forbidden
+        '503':
+          description: Service Unavailable; the event store could not be read or written, so
+            Alertmanager sends the alerts again
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 503
+                  msg:
+                    type: string
+                    example: 'server selection error: context deadline exceeded'
+                  status:
+                    type: string
+                    example: service unavailable
+  "/api/v1/datacenters/{dataCenter}/events/alerts/exec":
+    post:
+      operationId: runAlertExec
+      tags:
+      - Events
+      summary: Run an alert trigger's exec response on Alertmanager's alerts
+      description: |-
+        Alertmanager's webhook for the exec responses of the alert triggers. For each firing
+        event alert it runs `hex_sdk alert_resp_runner <name> <type>` with the alert on stdin,
+        in the JSON Kapacitor's exec handler wrote, so the uploaded scripts and binaries read what
+        they read before. The responses run in the background, four at a time and for up to 15
+        minutes each; the call answers once they are started.
+
+        Only the alertmanager ingest caller may call it, with its name and password, and only
+        directly on the management network, as POST /events.
+      security:
+      - IngestBasicAuth: []
+      parameters:
+      - "$ref": "#/components/parameters/dataCenter"
+      - in: query
+        name: type
+        required: true
+        schema:
+          type: string
+          enum:
+          - shell
+          - bin
+        description: Whether the response is an uploaded script or binary.
+        example: shell
+      - in: query
+        name: name
+        required: true
+        schema:
+          type: string
+        description: The file name the response was uploaded under; a path is refused.
+        example: restart-agent.sh
+      - in: query
+        name: prefix
+        required: false
+        schema:
+          type: string
+        description: The message prefix of the alert settings, which the alert's message starts
+          with in parentheses.
+        example: Site A
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/AlertmanagerWebhookMessage"
+      responses:
+        '204':
+          description: The responses were started
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 400
+                  msg:
+                    type: string
+                    example: '"../x" is not an exec response of type "shell"'
+                  status:
+                    type: string
+                    example: bad request
+        '401':
+          description: Unauthorized; the credentials name no ingest caller
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 401
+                  msg:
+                    type: string
+                    description: The SAML sign-in URL
+                  status:
+                    type: string
+                    example: unauthorized
+        '403':
+          description: Forbidden; the caller is not Alertmanager, or the request came through a
+            proxy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 403
+                  msg:
+                    type: string
+                    example: only Alertmanager calls its webhooks
+                  status:
+                    type: string
+                    example: forbidden
   "/api/v1/datacenters/{dataCenter}/events/records":
     get:
       operationId: listEventRecords
@@ -14295,6 +14496,71 @@ components:
           type: string
         status:
           type: string
+    AlertmanagerWebhookMessage:
+      type: object
+      description: The parts of Alertmanager's webhook message (version 4) the webhooks read.
+      properties:
+        version:
+          type: string
+          example: '4'
+        status:
+          type: string
+          enum:
+          - firing
+          - resolved
+        receiver:
+          type: string
+          example: records
+        alerts:
+          type: array
+          items:
+            type: object
+            properties:
+              status:
+                type: string
+                enum:
+                - firing
+                - resolved
+              labels:
+                type: object
+                description: The rule's labels; kind tells a threshold alert from an event
+                  alert, alert_type the record class
+                additionalProperties:
+                  type: string
+              annotations:
+                type: object
+                description: message, metadata and the tag_ annotations
+                additionalProperties:
+                  type: string
+              startsAt:
+                type: string
+                format: date-time
+              endsAt:
+                type: string
+                format: date-time
+              fingerprint:
+                type: string
+                description: Identifies the alert by its labels
+      example:
+        version: '4'
+        status: firing
+        receiver: records
+        alerts:
+        - status: firing
+          labels:
+            alertname: SRV00003C
+            kind: threshold
+            alert_type: system
+            category: SRV
+            severity: C
+            key: SRV00003C
+            host: example-node-0
+          annotations:
+            message: low metrics throughput. please check telemetry components
+            metadata: '{ "category": "service", "host": "example-node-0" }'
+          startsAt: '2026-12-24T08:00:00Z'
+          endsAt: '0001-01-01T00:00:00Z'
+          fingerprint: 4a1b2c3d4e5f6071
     ListNotificationsResponse:
       type: object
       required:
