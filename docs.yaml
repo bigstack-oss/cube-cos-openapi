@@ -16780,7 +16780,7 @@ components:
       - none
       - opportunistic
       - mandatory
-      description: "Transport encryption policy, matching bigstack-dependency-go pkg/email/v2: none stays plaintext even if the relay advertises STARTTLS, opportunistic upgrades to STARTTLS when advertised, mandatory fails unless the upgrade succeeds. A request that leaves it unset is treated as mandatory. Alert mail is sent by Kapacitor, which always upgrades to STARTTLS when the relay advertises it, so for alert mail the policy only decides whether the relay certificate is verified (mandatory) or not (none, opportunistic)."
+      description: "Transport encryption policy, matching bigstack-dependency-go pkg/email/v2: none stays plaintext even if the relay advertises STARTTLS, opportunistic upgrades to STARTTLS when advertised, mandatory fails unless the upgrade succeeds. A request that leaves it unset is treated as mandatory. Alert mail, which Alertmanager sends, follows the same policy as the test email tryEmailSender sends: opportunistic accepts any relay certificate, and only mandatory verifies it."
     EmailSenderResponse:
       type: object
       required:
