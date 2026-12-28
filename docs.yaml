@@ -446,7 +446,7 @@ paths:
                       category: infrascope
                       modules:
                       - name: influxdb
-                      - name: kapacitor
+                      - name: alertmanager
                     msg: fetch service details successfully
                     status: ok
         '500':
@@ -2370,7 +2370,7 @@ paths:
           - opensearch
           - opensearch-dashboards
           - influxdb
-          - kapacitor
+          - alertmanager
         description: The name of the module to retrieve health history. use GET /api/v1/datacenters/{dataCenter}/services/{serviceType}
           to get the module list.
       - in: query
@@ -2581,7 +2581,7 @@ paths:
           - opensearch
           - opensearch-dashboards
           - influxdb
-          - kapacitor
+          - alertmanager
         description: The name of the module to repair. use GET /api/v1/datacenters/{dataCenter}/services/{serviceType}
           to get the module list.
       responses:
@@ -7904,6 +7904,46 @@ paths:
                   value:
                     code: 200
                     data:
+                    - name: alertmanager.check.enabled
+                      description: Set true to post the alert check event periodically.
+                      limitation:
+                        type: bool
+                        default: false
+                      roles:
+                      - name: control-converged
+                        hosts:
+                        - name: example-node-0
+                          ip: 10.10.10.10
+                    - name: alertmanager.check.eventid
+                      description: Set the alert check event id.
+                      limitation:
+                        type: str
+                        default: SYS00002W
+                      roles:
+                      - name: control-converged
+                        hosts:
+                        - name: example-node-0
+                          ip: 10.10.10.10
+                    - name: alertmanager.check.interval
+                      description: Set the alert check interval (default to 60m).
+                      limitation:
+                        type: str
+                        default: 60m
+                      roles:
+                      - name: control-converged
+                        hosts:
+                        - name: example-node-0
+                          ip: 10.10.10.10
+                    - name: alertmanager.extra.prefix
+                      description: Set the alert message prefix.
+                      limitation:
+                        type: str
+                        default: Cube
+                      roles:
+                      - name: control-converged
+                        hosts:
+                        - name: example-node-0
+                          ip: 10.10.10.10
                     - name: barbican.debug.enabled
                       description: Set to true to enable barbican verbose log.
                       limitation:
@@ -8250,79 +8290,6 @@ paths:
                       limitation:
                         type: bool
                         default: false
-                      roles:
-                      - name: control-converged
-                        hosts:
-                        - name: example-node-0
-                          ip: 10.10.10.10
-                    - name: kapacitor.alert.check.enabled
-                      description: Set true to enable kapacitor alert check.
-                      limitation:
-                        type: bool
-                        default: false
-                      roles:
-                      - name: control-converged
-                        hosts:
-                        - name: example-node-0
-                          ip: 10.10.10.10
-                    - name: kapacitor.alert.check.eventid
-                      description: Set kapacitor alert check eventid.
-                      limitation:
-                        type: str
-                        default: SYS00002W
-                      roles:
-                      - name: control-converged
-                        hosts:
-                        - name: example-node-0
-                          ip: 10.10.10.10
-                    - name: kapacitor.alert.check.interval
-                      description: Set kapacitor alert check interval (default to
-                        60m).
-                      limitation:
-                        type: str
-                        default: 60m
-                      roles:
-                      - name: control-converged
-                        hosts:
-                        - name: example-node-0
-                          ip: 10.10.10.10
-                    - name: kapacitor.alert.extra.prefix
-                      description: Set kapacitor alert message prefix.
-                      limitation:
-                        type: str
-                        default: Cube
-                      roles:
-                      - name: control-converged
-                        hosts:
-                        - name: example-node-0
-                          ip: 10.10.10.10
-                    - name: kapacitor.alert.flow.base
-                      description: Set kapacitor alert base for abnormal flow.
-                      limitation:
-                        type: str
-                        default: 7d
-                      roles:
-                      - name: control-converged
-                        hosts:
-                        - name: example-node-0
-                          ip: 10.10.10.10
-                    - name: kapacitor.alert.flow.threshold
-                      description: Set kapacitor alert threshold for abnormal flow.
-                      limitation:
-                        type: int
-                        default: 30
-                        min: 0
-                        max: 65535
-                      roles:
-                      - name: control-converged
-                        hosts:
-                        - name: example-node-0
-                          ip: 10.10.10.10
-                    - name: kapacitor.alert.flow.unit
-                      description: Set kapacitor alert unit for abnormal flow.
-                      limitation:
-                        type: str
-                        default: 5m
                       roles:
                       - name: control-converged
                         hosts:
